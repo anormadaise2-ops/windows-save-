@@ -1,0 +1,47 @@
+# WindowsBaseline
+
+Application WPF en français pour sauvegarder sous forme de fichiers certains réglages du registre liés à Windows Update, puis les réappliquer. **Elle ne crée pas de point de restauration.**
+
+Dépôt public : <https://github.com/anormadaise2-ops/windows-save->
+
+## Installation publique
+
+Dans PowerShell, téléchargez et examinez d’abord le script d’installation, puis lancez-le :
+
+```powershell
+$installer = "$env:TEMP\windows-save-install.ps1"
+Invoke-WebRequest "https://raw.githubusercontent.com/anormadaise2-ops/windows-save-/main/install.ps1" -OutFile $installer
+notepad $installer
+Unblock-File $installer
+& $installer
+```
+
+Le script récupère la dernière release publique, vérifie le SHA-256 de l’archive, puis l’installe dans `%LOCALAPPDATA%\Programs\WindowsBaseline\<version>`. Lancez `WindowsBaseline.exe` ; l’application demande une confirmation administrateur pour accéder au registre système.
+
+## Environnement de développement
+
+- .NET SDK 10.0.405
+- Git for Windows (MinGit) 2.56.1
+- Visual Studio Code 1.151.1 et l’extension C# officielle (`ms-dotnettools.csharp`)
+
+Compiler depuis PowerShell :
+
+```powershell
+dotnet build "$env:LOCALAPPDATA\Projects\WindowsBaseline\WindowsBaseline.csproj" -c Release
+```
+
+Le workflow GitHub Actions publie une archive autonome Windows x64 lorsqu’un tag `v*` est envoyé. L’archive inclut le runtime .NET et les dépendances natives WPF ; `SHA256SUMS.txt` fournit son empreinte.
+
+## Sauvegarde fichier
+
+Les archives vont dans `C:\ProgramData\WindowsBaseline\Backups\<date-heure>-<type>`. L’application ne contient aucune fonction de suppression automatique. Chaque sauvegarde inclut :
+
+- des exports `.reg` de la stratégie Windows Update et des clés de configuration de `wuauserv`, `BITS`, `UsoSvc` et `WaaSMedicSvc` ;
+- un fichier JSON avec le build Windows, l’état de ces services, les hotfixs et l’historique Windows Update ;
+- `baseline.json`, qui décrit les éléments exportés et ceux qui ont échoué.
+
+Le bouton de restauration crée d’abord une archive `BeforeRestore`, puis réimporte seulement les clés `.reg` connues de cette application. Si la clé de stratégie Windows Update était absente lors de la sauvegarde, elle est supprimée au retour arrière. Les exports sont vérifiés pour s’assurer qu’ils ne contiennent que les branches prévues.
+
+## Limites importantes
+
+Ce n’est **pas une image complète de Windows** : cela ne restaure pas les fichiers système et ne désinstalle pas les mises à jour déjà installées. L’import des paramètres de services ou de stratégie peut nécessiter un redémarrage. Les sauvegardes restent sur C: ; elles seront perdues si C: est effacé ou tombe en panne. Pour ce cas, il faut une copie sur un autre disque ou un stockage réseau.

@@ -1,0 +1,40 @@
+name: Build and publish Windows release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish self-contained Windows x64 app
+        shell: pwsh
+        run: |
+          $publishDirectory = Join-Path $env:RUNNER_TEMP 'WindowsBaseline-publish'
+          dotnet publish .\WindowsBaseline.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true --output $publishDirectory
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem -LiteralPath $publishDirectory -Filter '*.pdb' | Remove-Item -Force
+
+          $archivePath = Join-Path $env:RUNNER_TEMP 'WindowsBaseline-win-x64.zip'
+          Compress-Archive -Path (Join-Path $publishDirectory '*') -DestinationPath $archivePath -CompressionLevel Optimal
+
+          $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $checksumsPath = Join-Path $env:RUNNER_TEMP 'SHA256SUMS.txt'
+          "$hash  WindowsBaseline-win-x64.zip" | Set-Content -LiteralPath $checksumsPath -Encoding ascii
+
+          gh release create $env:GITHUB_REF_NAME $archivePath $checksumsPath --repo $env:GITHUB_REPOSITORY --title "WindowsBaseline $env:GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

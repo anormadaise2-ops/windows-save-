@@ -1,0 +1,45 @@
+﻿<Window x:Class="WindowsBaseline.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WindowsBaseline — sauvegarde Windows Update"
+        Height="600" Width="800" MinHeight="540" MinWidth="700"
+        WindowStartupLocation="CenterScreen" Background="#F4F6F8">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,18">
+            <TextBlock Text="WindowsBaseline" FontSize="28" FontWeight="Bold" Foreground="#183153" />
+            <TextBlock Text="Sauvegarde fichier des réglages du registre et de Windows Update" FontSize="14" Foreground="#4B5563" Margin="0,5,0,0" />
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="#FFF4D6" BorderBrush="#E4BD58" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,16">
+            <TextBlock TextWrapping="Wrap" Foreground="#533F0A">
+                <Run FontWeight="Bold" Text="À savoir — " />
+                <Run Text="la restauration réapplique les clés Windows Update sauvegardées. Elle ne désinstalle pas les mises à jour et ne restaure pas les fichiers Windows." />
+            </TextBlock>
+        </Border>
+
+        <TextBlock x:Name="StatusText" Grid.Row="2" Text="Prêt. Créez une sauvegarde avant de modifier Windows Update." FontSize="14" Foreground="#183153" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,14">
+            <Button x:Name="BackupButton" Content="Créer une sauvegarde" Click="BackupButton_Click" Padding="16,10" Margin="0,0,10,0" Background="#1769AA" Foreground="White" FontWeight="SemiBold" />
+            <Button x:Name="RestoreButton" Content="Restaurer la sauvegarde" Click="RestoreButton_Click" Padding="16,10" IsEnabled="False" />
+        </StackPanel>
+
+        <GroupBox Grid.Row="4" Header="Journal" Padding="10" BorderBrush="#D1D8E0">
+            <DockPanel>
+                <TextBlock x:Name="BackupLocationText" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#4B5563" Margin="0,0,0,10" />
+                <TextBox x:Name="LogText" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" FontFamily="Consolas" FontSize="12" Background="White" BorderBrush="#E1E5EA" Padding="8" />
+            </DockPanel>
+        </GroupBox>
+
+        <TextBlock Grid.Row="5" Text="Les sauvegardes restent sur C: et l’application ne les supprime pas. Pour les garder après une panne ou un effacement de C:, il faut en copier une sur un autre disque. Un redémarrage peut être nécessaire après restauration." TextWrapping="Wrap" Foreground="#596579" FontSize="12" Margin="0,12,0,0" />
+    </Grid>
+</Window>
