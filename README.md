@@ -6,15 +6,24 @@ Dépôt public : <https://github.com/anormadaise2-ops/windows-save->
 
 ## Installation publique
 
-Dans PowerShell, téléchargez et examinez d’abord le script d’installation, puis lancez-le :
+Commande rapide PowerShell (récupère le script public, vérifie le SHA-256 de l’archive, puis installe) :
+
+```powershell
+irm https://raw.githubusercontent.com/anormadaise2-ops/windows-save-/main/install.ps1 | iex
+```
+
+Pour examiner le script avant de l’exécuter :
 
 ```powershell
 $installer = "$env:TEMP\windows-save-install.ps1"
-Invoke-WebRequest "https://raw.githubusercontent.com/anormadaise2-ops/windows-save-/main/install.ps1" -OutFile $installer
+Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/anormadaise2-ops/windows-save-/main/install.ps1" -OutFile $installer
 notepad $installer
 Unblock-File $installer
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 & $installer
 ```
+
+La stratégie `Bypass` ci-dessus ne vaut que pour la fenêtre PowerShell courante ; elle ne change pas la stratégie enregistrée pour Windows.
 
 Le script récupère la dernière release publique, vérifie le SHA-256 de l’archive, puis l’installe dans `%LOCALAPPDATA%\Programs\WindowsBaseline\<version>`. Lancez `WindowsBaseline.exe` ; l’application demande une confirmation administrateur pour accéder au registre système.
 

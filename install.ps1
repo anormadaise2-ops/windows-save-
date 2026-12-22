@@ -6,7 +6,7 @@ $release = Invoke-RestMethod -Uri $releaseApi -Headers @{ 'User-Agent' = 'Window
 $archiveAsset = $release.assets | Where-Object { $_.name -eq 'WindowsBaseline-win-x64.zip' } | Select-Object -First 1
 $checksumAsset = $release.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
 if (-not $archiveAsset -or -not $checksumAsset) {
-    throw 'La dernière release ne contient pas l’archive et son fichier de sommes de contrôle.'
+    throw 'La derniere release ne contient pas l archive ou le fichier de sommes de controle.'
 }
 
 $tempDirectory = Join-Path $env:TEMP ("WindowsBaseline-install-" + [guid]::NewGuid().ToString('N'))
@@ -15,8 +15,8 @@ New-Item -ItemType Directory -Path $tempDirectory | Out-Null
 try {
     $archivePath = Join-Path $tempDirectory $archiveAsset.name
     $checksumPath = Join-Path $tempDirectory $checksumAsset.name
-    Invoke-WebRequest -Uri $archiveAsset.browser_download_url -OutFile $archivePath
-    Invoke-WebRequest -Uri $checksumAsset.browser_download_url -OutFile $checksumPath
+    Invoke-WebRequest -UseBasicParsing -Uri $archiveAsset.browser_download_url -OutFile $archivePath
+    Invoke-WebRequest -UseBasicParsing -Uri $checksumAsset.browser_download_url -OutFile $checksumPath
 
     $pattern = '(?im)^([0-9a-f]{64})\s+\*?' + [regex]::Escape($archiveAsset.name) + '\s*$'
     $match = [regex]::Match((Get-Content -Raw -LiteralPath $checksumPath), $pattern)
@@ -27,7 +27,7 @@ try {
     $expectedHash = $match.Groups[1].Value.ToLowerInvariant()
     $actualHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($actualHash -ne $expectedHash) {
-        throw 'La vérification SHA-256 a échoué ; l’archive ne sera pas installée.'
+        throw 'La verification SHA-256 a echoue. Archive non installee.'
     }
 
     $versionFolder = $release.tag_name -replace '[^A-Za-z0-9._-]', '_'
