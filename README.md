@@ -6,19 +6,18 @@ Dépôt public : <https://github.com/anormadaise2-ops/windows-save->
 
 ## Installation publique
 
-Commande rapide PowerShell (récupère le script public, vérifie le SHA-256 de l’archive, puis installe) :
+Commande rapide dans PowerShell (récupère le script depuis la release publique, vérifie le SHA-256 de l’archive, puis installe) :
 
 ```powershell
-irm https://raw.githubusercontent.com/anormadaise2-ops/windows-save-/main/install.ps1 | iex
+irm https://github.com/anormadaise2-ops/windows-save-/releases/latest/download/install.ps1 | iex
 ```
 
 Pour examiner le script avant de l’exécuter :
 
 ```powershell
 $installer = "$env:TEMP\windows-save-install.ps1"
-Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/anormadaise2-ops/windows-save-/main/install.ps1" -OutFile $installer
+Invoke-WebRequest -UseBasicParsing "https://github.com/anormadaise2-ops/windows-save-/releases/latest/download/install.ps1" -OutFile $installer
 notepad $installer
-Unblock-File $installer
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 & $installer
 ```
