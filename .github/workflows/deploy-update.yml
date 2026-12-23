@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to deploy
+        description: Release tag to deploy (example: v0.4.1)
         required: true
         type: string
       channel:
@@ -23,29 +23,36 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Resolve release assets
+      - name: Resolve release and update manifest through GitHub API
         env:
           GH_TOKEN: ${{ github.token }}
           DEPLOY_TAG: ${{ inputs.tag }}
           DEPLOY_CHANNEL: ${{ inputs.channel }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         shell: bash
         run: |
-          set -e
-          TAG="$DEPLOY_TAG"
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets,url,tagName,publishedAt > /tmp/release.json
-          VERSION="${TAG#v}"
-          ARCHIVE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/WindowsBaseline-win-x64.zip"
-          CHECKSUM_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/SHA256SUMS.txt"
-          INSTALLER_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/install.ps1"
-          RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
-          python3 - "$TAG" "$VERSION" "$DEPLOY_CHANNEL" "$RELEASE_URL" "$ARCHIVE_URL" "$CHECKSUM_URL" "$INSTALLER_URL" <<'PY'
-          import json
-          import sys
+          set -euo pipefail
+
+          RELEASE_JSON="$(gh release view "$DEPLOY_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets,isPrerelease)"
+          RELEASE_TAG="$(jq -r '.tagName' <<<"$RELEASE_JSON")"
+          VERSION="${RELEASE_TAG#v}"
+
+          for ASSET in WindowsBaseline-win-x64.zip SHA256SUMS.txt install.ps1; do
+            if ! jq -e --arg name "$ASSET" '.assets[] | select(.name == $name)' <<<"$RELEASE_JSON" >/dev/null; then
+              echo "Release $RELEASE_TAG is missing required asset: $ASSET" >&2
+              exit 1
+            fi
+          done
+
+          RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}"
+          ARCHIVE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/WindowsBaseline-win-x64.zip"
+          CHECKSUM_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/SHA256SUMS.txt"
+          INSTALLER_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/install.ps1"
+
+          python3 - "$VERSION" "$RELEASE_TAG" "$DEPLOY_CHANNEL" "$RELEASE_URL" "$ARCHIVE_URL" "$CHECKSUM_URL" "$INSTALLER_URL" > /tmp/update.json <<'PY'
+          import json, sys
           from datetime import datetime, timezone
-          tag, version, channel, release_url, archive_url, checksum_url, installer_url = sys.argv[1:]
+          version, tag, channel, release_url, archive_url, checksum_url, installer_url = sys.argv[1:]
           data = {
             "version": version,
             "tag": tag,
@@ -57,21 +64,16 @@ jobs:
             "installerUrl": installer_url,
             "updatedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             "forceUpdate": False,
-            "message": f"WindowsBaseline {tag} est disponible."
+            "message": f"WindowsBaseline {tag} est disponible sur le canal {channel}."
           }
-          with open("docs/update.json", "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2, ensure_ascii=False)
-            f.write("\n")
+          json.dump(data, sys.stdout, indent=2, ensure_ascii=False)
+          print()
           PY
 
-      - name: Commit deployment
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/update.json
-          if git diff --cached --quiet; then
-            echo "No update.json change"
-            exit 0
-          fi
-          git commit -m "Deploy ${{ inputs.channel }} ${{ inputs.tag }}"
-          git push
+          CONTENT="$(base64 -w0 /tmp/update.json)"
+          API_URL="https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/docs/update.json"
+          CURRENT="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "$API_URL?ref=main")"
+          FILE_SHA="$(jq -r '.sha' <<<"$CURRENT")"
+          MESSAGE="Deploy ${DEPLOY_CHANNEL} ${RELEASE_TAG}"
+          PAYLOAD="$(jq -n --arg message "$MESSAGE" --arg content "$CONTENT" --arg sha "$FILE_SHA" '{message:$message,content:$content,sha:$sha,branch:"main"}')"
+          curl -fsSL -X PUT -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' -H 'Content-Type: application/json' --data "$PAYLOAD" "$API_URL"

@@ -23,7 +23,7 @@ public partial class MainWindow : Window
     ];
 
     private const string PolicyRegistryKey = "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate";
-    private const string CurrentVersion = "0.4.0";
+    private const string CurrentVersion = "0.4.1";
     private const string UpdateApiUrl = "https://anormadaise2-ops.github.io/windows-save-/update.json";
 
     public MainWindow()
