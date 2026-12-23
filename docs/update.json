@@ -1,13 +1,13 @@
 {
-  "version": "0.4.0",
-  "tag": "v0.4.0",
+  "version": "0.4.1",
+  "tag": "v0.4.1",
   "channel": "stable",
   "minimumVersion": "0.1.0",
-  "releaseUrl": "https://github.com/anormadaise2-ops/windows-save-/releases/tag/v0.4.0",
-  "archiveUrl": "https://github.com/anormadaise2-ops/windows-save-/releases/latest/download/WindowsBaseline-win-x64.zip",
-  "sha256Url": "https://github.com/anormadaise2-ops/windows-save-/releases/latest/download/SHA256SUMS.txt",
-  "installerUrl": "https://github.com/anormadaise2-ops/windows-save-/releases/latest/download/install.ps1",
-  "updatedAt": "2026-12-23T06:00:00Z",
+  "releaseUrl": "https://github.com/anormadaise2-ops/windows-save-/releases/tag/v0.4.1",
+  "archiveUrl": "https://github.com/anormadaise2-ops/windows-save-/releases/download/v0.4.1/WindowsBaseline-win-x64.zip",
+  "sha256Url": "https://github.com/anormadaise2-ops/windows-save-/releases/download/v0.4.1/SHA256SUMS.txt",
+  "installerUrl": "https://github.com/anormadaise2-ops/windows-save-/releases/download/v0.4.1/install.ps1",
+  "updatedAt": "2026-12-23T06:10:00Z",
   "forceUpdate": false,
-  "message": "WindowsBaseline 0.4.0 ajoute une interface modernisée, la vérification de mises à jour au démarrage et le centre de contrôle public."
+  "message": "Version de test v0.4.1 déployée depuis le centre de contrôle."
 }
