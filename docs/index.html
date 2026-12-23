@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>WindowsBaseline — Centre de contrôle</title>
+  <meta name="description" content="Sauvegarde, restauration et réparation Windows Update.">
+  <style>
+    :root{--bg:#07111f;--panel:#101d2e;--panel2:#16273c;--text:#edf5ff;--muted:#9ab0c9;--blue:#45a7ff;--green:#35d399;--orange:#ffb34d;--line:#223650}
+    *{box-sizing:border-box} body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:radial-gradient(circle at top right,#17365c 0,#07111f 42%,#050a12 100%);color:var(--text)}
+    header{height:72px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 42px;justify-content:space-between;position:sticky;top:0;background:rgba(7,17,31,.92);backdrop-filter:blur(12px)}
+    .brand{font-size:21px;font-weight:800}.brand span{color:var(--blue)} nav a{color:var(--muted);text-decoration:none;margin-left:24px} nav a:hover{color:white}
+    main{max-width:1180px;margin:auto;padding:70px 24px}.hero{display:grid;grid-template-columns:1.25fr .75fr;gap:28px;align-items:center}.hero h1{font-size:64px;line-height:1.02;margin:0 0 20px;letter-spacing:-3px}.hero h1 span{color:var(--blue)}
+    .lead{font-size:20px;color:var(--muted);line-height:1.55;max-width:650px}.actions{display:flex;gap:12px;margin-top:28px}.btn{border:0;border-radius:10px;padding:13px 18px;color:white;font-weight:700;text-decoration:none;display:inline-flex;align-items:center}.primary{background:var(--blue)}.secondary{background:var(--panel2);border:1px solid var(--line)}
+    .panel{background:rgba(16,29,46,.92);border:1px solid var(--line);border-radius:18px;padding:22px}.status{display:flex;align-items:center;gap:10px}.dot{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 18px var(--green)}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:32px}.card h3{margin:12px 0 8px}.card p{color:var(--muted);line-height:1.5}.card{padding:22px}.icon{height:42px;width:42px;border-radius:10px;background:#1b3b60;color:#72bdff;display:grid;place-items:center;font-weight:800}
+    section{margin-top:56px}.section-title{font-size:34px;margin:0 0 20px}.release-list{display:grid;gap:12px}.release{display:flex;justify-content:space-between;align-items:center}.release-meta{color:var(--muted);margin-top:5px}.release button,.release a{border:0;border-radius:9px;padding:10px 14px;background:var(--blue);color:white;font-weight:700;text-decoration:none}
+    .control-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.control label{display:block;color:var(--muted);margin-bottom:8px}.control select,.control input{width:100%;padding:12px;border-radius:9px;border:1px solid var(--line);background:#0b1726;color:white}.deploy{background:var(--green);color:#052419;margin-top:16px}
+    footer{border-top:1px solid var(--line);margin-top:70px;padding:28px 42px;color:var(--muted);display:flex;justify-content:space-between}
+    @media(max-width:900px){.hero,.grid,.control-grid{grid-template-columns:1fr}.hero h1{font-size:44px}.grid{grid-template-columns:1fr}header{padding:0 20px}nav{display:none}}
+  </style>
+</head>
+<body>
+<header><div class="brand"><span>Windows</span>Baseline</div><nav><a href="#release">Releases</a><a href="#control">Centre de contrôle</a><a href="https://github.com/anormadaise2-ops/windows-save-">GitHub</a></nav></header>
+<main>
+  <div class="hero">
+    <div><h1>Votre base Windows,<br><span>sous contrôle.</span></h1><p class="lead">Sauvegardez les réglages Windows Update, restaurez une configuration connue et réparez les composants sans toucher à vos fichiers personnels.</p><div class="actions"><a class="btn primary" href="https://github.com/anormadaise2-ops/windows-save-/releases/latest">Télécharger la version stable</a><a class="btn secondary" href="#control">Contrôler les déploiements</a></div></div>
+    <div class="panel"><div class="status"><span class="dot"></span><strong>Distribution opérationnelle</strong></div><p id="stableLabel">Version stable : chargement…</p><p id="releaseCount" style="color:var(--muted)">Chargement des releases…</p></div>
+  </div>
+  <div class="grid">
+    <div class="panel card"><div class="icon">01</div><h3>Archive sécurisée</h3><p>Exports registre, état des services et journal Windows Update conservés sur votre PC.</p></div>
+    <div class="panel card"><div class="icon">02</div><h3>Restauration ciblée</h3><p>Réapplique les réglages sauvegardés avec une archive de sécurité préalable.</p></div>
+    <div class="panel card"><div class="icon">03</div><h3>Réparation Update</h3><p>Réinitialise les composants temporaires et recrée les services Windows Update.</p></div>
+  </div>
+  <section id="release"><h2 class="section-title">Versions disponibles</h2><div class="release-list" id="releaseList"><div class="panel">Chargement depuis GitHub…</div></div></section>
+  <section id="control"><h2 class="section-title">Centre de contrôle</h2><div class="panel control-grid"><div class="control"><label for="channel">Canal</label><select id="channel"><option value="stable">Stable</option><option value="beta">Bêta</option></select></div><div class="control"><label for="deployVersion">Version à déployer</label><select id="deployVersion"><option>Chargement…</option></select></div></div><div style="margin-top:14px"><button class="btn deploy" id="deployButton">Publier la version dans update.json</button><span id="deployMessage" style="color:var(--muted);margin-left:12px"></span></div></section>
+</main>
+<footer><div>WindowsBaseline • Distribution publique</div><div><a href="https://github.com/anormadaise2-ops/windows-save-" style="color:var(--muted)">Code source</a></div></footer>
+<script>
+const owner='anormadaise2-ops',repo='windows-save-';
+async function init(){
+  try{const r=await fetch(`https://api.github.com/repos/${owner}/${repo}/releases?per_page=20`,{headers:{Accept:'application/vnd.github+json'}});const releases=await r.json();const list=document.getElementById('releaseList'),select=document.getElementById('deployVersion');list.innerHTML='';select.innerHTML='';for(const rel of releases){const el=document.createElement('div');el.className='panel release';const date=rel.published_at?new Date(rel.published_at).toLocaleDateString('fr-FR'):'';el.innerHTML=`<div><strong>${rel.name||rel.tag_name}</strong><div class="release-meta">${rel.tag_name} • ${date}</div></div><a href="${rel.html_url}" target="_blank">Voir</a>`;list.appendChild(el);const opt=document.createElement('option');opt.value=rel.tag_name;opt.textContent=`${rel.tag_name}${rel.prerelease?' — bêta':''}`;select.appendChild(opt)}document.getElementById('releaseCount').textContent=`${releases.length} release(s) disponibles`;try{const u=await fetch('./update.json',{cache:'no-store'});if(u.ok){const udata=await u.json();document.getElementById('stableLabel').textContent=`Version stable : ${udata.version||'non définie'}`}}catch(e){document.getElementById('stableLabel').textContent='Version stable : configuration requise'}}catch(e){document.getElementById('releaseList').innerHTML='<div class="panel">Impossible de charger les releases.</div>'}}
+init();
+document.getElementById('deployButton').addEventListener('click',()=>{const version=document.getElementById('deployVersion').value;document.getElementById('deployMessage').textContent=`Déploiement demandé pour ${version}. Le fichier update.json doit être committé depuis le centre autorisé.`});
+</script>
+</body>
+</html>

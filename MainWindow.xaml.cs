@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
 using Microsoft.Win32;
@@ -22,13 +23,145 @@ public partial class MainWindow : Window
     ];
 
     private const string PolicyRegistryKey = "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate";
+    private const string CurrentVersion = "0.4.0";
+    private const string UpdateApiUrl = "https://anormadaise2-ops.github.io/windows-save-/update.json";
 
     public MainWindow()
     {
         InitializeComponent();
+        VersionText.Text = $"Version {CurrentVersion}";
         BackupLocationText.Text = $"Emplacement des archives : {BackupRoot}";
         Log("Application prête. Elle enregistre des fichiers et ne crée pas de point de restauration.");
         RefreshRestoreAvailability();
+        Loaded += (_, _) => CheckForUpdateAsync();
+    }
+
+    private async void CheckForUpdateAsync()
+    {
+        try
+        {
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("WindowsBaseline/" + CurrentVersion);
+            var json = await client.GetStringAsync(UpdateApiUrl);
+            var update = JsonSerializer.Deserialize<UpdateManifest>(json, JsonOptions);
+
+            if (update is null || !IsVersionNewer(update.Version, CurrentVersion))
+            {
+                Log($"Mise à jour : aucune version supérieure à {CurrentVersion} publiée.");
+                return;
+            }
+
+            Log($"Nouvelle version disponible : {update.Version}");
+            StatusText.Text = $"Mise à jour disponible : v{update.Version}";
+
+            var answer = MessageBox.Show(
+                $"Une nouvelle version de WindowsBaseline est disponible : v{update.Version}\n\n" +
+                $"{update.Message}\n\n" +
+                "Voulez-vous télécharger et installer cette mise à jour maintenant ?",
+                "Mise à jour WindowsBaseline",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Information);
+
+            if (answer == MessageBoxResult.Yes)
+                await InstallUpdateAsync(update);
+        }
+        catch (Exception ex)
+        {
+            Log($"Vérification de mise à jour indisponible : {ex.Message}");
+        }
+    }
+
+    private async Task InstallUpdateAsync(UpdateManifest update)
+    {
+        if (string.IsNullOrWhiteSpace(update.InstallerUrl))
+        {
+            MessageBox.Show("Cette release ne fournit pas d’installeur PowerShell.", "Mise à jour impossible", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        StatusText.Text = $"Téléchargement de la mise à jour v{update.Version}…";
+        var tempScript = Path.Combine(Path.GetTempPath(), "windows-save-update-" + Guid.NewGuid().ToString("N") + ".ps1");
+
+        try
+        {
+            using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+            var script = await client.GetStringAsync(update.InstallerUrl);
+            await File.WriteAllTextAsync(tempScript, script);
+
+            var answer = MessageBox.Show(
+                $"Le script de la version v{update.Version} a été téléchargé.\n\nVoulez-vous l’exécuter maintenant ? Windows demandera éventuellement une confirmation administrateur.",
+                "Confirmer l’installation",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (answer != MessageBoxResult.Yes)
+                return;
+
+            var startInfo = new ProcessStartInfo("powershell.exe")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            startInfo.ArgumentList.Add("-NoProfile");
+            startInfo.ArgumentList.Add("-ExecutionPolicy");
+            startInfo.ArgumentList.Add("Bypass");
+            startInfo.ArgumentList.Add("-File");
+            startInfo.ArgumentList.Add(tempScript);
+
+            using var process = Process.Start(startInfo);
+            if (process is null)
+                throw new InvalidOperationException("Impossible de démarrer l’installeur.");
+
+            await process.WaitForExitAsync();
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"L’installeur a retourné le code {process.ExitCode}.");
+
+            var restartAnswer = MessageBox.Show(
+                $"La mise à jour v{update.Version} semble installée. Fermer cette application et relancer la nouvelle version ?",
+                "Mise à jour installée",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Information);
+
+            if (restartAnswer == MessageBoxResult.Yes)
+            {
+                var newExecutable = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Programs", "WindowsBaseline", "v" + update.Version, "WindowsBaseline.exe");
+
+                if (File.Exists(newExecutable))
+                    Process.Start(new ProcessStartInfo(newExecutable) { UseShellExecute = true });
+                Application.Current.Shutdown();
+            }
+        }
+        finally
+        {
+            try { File.Delete(tempScript); } catch { }
+        }
+    }
+
+    private static bool IsVersionNewer(string? candidate, string current)
+    {
+        if (!TryParseVersion(candidate, out var candidateVersion) || !TryParseVersion(current, out var currentVersion))
+            return false;
+        return candidateVersion.CompareTo(currentVersion) > 0;
+    }
+
+    private static bool TryParseVersion(string? text, out Version version)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            version = new Version(0, 0, 0);
+            return false;
+        }
+
+        if (Version.TryParse(text.TrimStart('v'), out var parsed) && parsed is not null)
+        {
+            version = parsed;
+            return true;
+        }
+
+        version = new Version(0, 0, 0);
+        return false;
     }
 
     private async void BackupButton_Click(object sender, RoutedEventArgs e)
@@ -676,4 +809,10 @@ public partial class MainWindow : Window
     private sealed record BaselineCandidate(string Directory, BaselineManifest Manifest);
     private sealed record RestoreResult(string SafetySnapshotDirectory, IReadOnlyList<string> FailedOperations, IReadOnlyList<string> LogLines);
     private sealed record RepairResult(string SafetySnapshotDirectory, IReadOnlyList<string> FailedOperations, IReadOnlyList<string> LogLines);
+    private sealed record UpdateManifest(
+        [property: System.Text.Json.Serialization.JsonPropertyName("version")] string? Version,
+        [property: System.Text.Json.Serialization.JsonPropertyName("message")] string? Message,
+        [property: System.Text.Json.Serialization.JsonPropertyName("installerUrl")] string? InstallerUrl,
+        [property: System.Text.Json.Serialization.JsonPropertyName("channel")] string? Channel,
+        [property: System.Text.Json.Serialization.JsonPropertyName("forceUpdate")] bool ForceUpdate);
 }
