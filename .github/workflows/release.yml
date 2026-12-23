@@ -24,7 +24,7 @@ jobs:
         shell: pwsh
         run: |
           $publishDirectory = Join-Path $env:RUNNER_TEMP 'WindowsBaseline-publish'
-          dotnet publish .\WindowsBaseline.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true --output $publishDirectory
+          dotnet publish .\WindowsBaseline.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableSourceLink=false -p:PublishRepositoryUrl=false --output $publishDirectory
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem -LiteralPath $publishDirectory -Filter '*.pdb' | Remove-Item -Force
 

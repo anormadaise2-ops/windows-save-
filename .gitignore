@@ -4,3 +4,5 @@ publish/
 .vs/
 *.user
 *.suo
+publish-v0.2.0/
+publish/

@@ -30,7 +30,8 @@
 
         <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,14">
             <Button x:Name="BackupButton" Content="Créer une sauvegarde" Click="BackupButton_Click" Padding="16,10" Margin="0,0,10,0" Background="#1769AA" Foreground="White" FontWeight="SemiBold" />
-            <Button x:Name="RestoreButton" Content="Restaurer la sauvegarde" Click="RestoreButton_Click" Padding="16,10" IsEnabled="False" />
+            <Button x:Name="RestoreButton" Content="Restaurer la sauvegarde" Click="RestoreButton_Click" Padding="16,10" Margin="0,0,10,0" IsEnabled="False" />
+            <CheckBox x:Name="RestartCheckBox" Content="Redémarrer après restauration" VerticalAlignment="Center" IsChecked="True" />
         </StackPanel>
 
         <GroupBox Grid.Row="4" Header="Journal" Padding="10" BorderBrush="#D1D8E0">
@@ -40,6 +41,6 @@
             </DockPanel>
         </GroupBox>
 
-        <TextBlock Grid.Row="5" Text="Les sauvegardes restent sur C: et l’application ne les supprime pas. Pour les garder après une panne ou un effacement de C:, il faut en copier une sur un autre disque. Un redémarrage peut être nécessaire après restauration." TextWrapping="Wrap" Foreground="#596579" FontSize="12" Margin="0,12,0,0" />
+        <TextBlock Grid.Row="5" Text="Les sauvegardes restent sur C: et l’application ne les supprime pas. Pour les garder après une panne ou un effacement de C:, il faut en copier une sur un autre disque. Le redémarrage est proposé uniquement après confirmation." TextWrapping="Wrap" Foreground="#596579" FontSize="12" Margin="0,12,0,0" />
     </Grid>
 </Window>

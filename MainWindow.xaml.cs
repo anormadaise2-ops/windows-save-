@@ -107,11 +107,26 @@ public partial class MainWindow : Window
             MessageBox.Show(
                 $"Archive de sécurité créée ici :\n{result.SafetySnapshotDirectory}\n\n" +
                 (result.FailedOperations.Count == 0
-                    ? "Les clés sauvegardées ont été réappliquées. Redémarrez Windows pour que tous les services relisent leur configuration."
+                    ? "Les clés sauvegardées ont été réappliquées. Windows doit relire cette configuration."
                     : "Certaines opérations ont échoué. Consultez le journal. Les clés absentes à la sauvegarde ou non exportées ne peuvent pas être restaurées."),
                 "Restauration terminée",
                 MessageBoxButton.OK,
                 result.FailedOperations.Count == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+
+            if (result.FailedOperations.Count == 0 && RestartCheckBox.IsChecked == true)
+            {
+                var restartAnswer = MessageBox.Show(
+                    "Voulez-vous redémarrer Windows maintenant ?\n\nEnregistrez votre travail avant de continuer.",
+                    "Redémarrer Windows",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (restartAnswer == MessageBoxResult.Yes)
+                {
+                    Log("Redémarrage demandé. Fermeture de l’application après confirmation de Windows.");
+                    StartWindowsRestart();
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -389,6 +404,40 @@ public partial class MainWindow : Window
             }
             $result | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath '{{escapedPath}}' -Encoding UTF8
             """;
+    }
+
+    private void StartWindowsRestart()
+    {
+        try
+        {
+            var startInfo = new ProcessStartInfo("shutdown.exe")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            startInfo.ArgumentList.Add("/r");
+            startInfo.ArgumentList.Add("/t");
+            startInfo.ArgumentList.Add("10");
+            startInfo.ArgumentList.Add("/d");
+            startInfo.ArgumentList.Add("p:0:0");
+            startInfo.ArgumentList.Add("/c");
+            startInfo.ArgumentList.Add("WindowsBaseline : redemarrage demande apres restauration.");
+
+            using var process = Process.Start(startInfo);
+            if (process is null)
+                throw new InvalidOperationException("Impossible de démarrer shutdown.exe.");
+
+            process.WaitForExit(10000);
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"shutdown.exe a retourné le code {process.ExitCode}.");
+
+            Log("Redémarrage planifié dans 10 secondes. Ouvrez shutdown.exe /a pour annuler.");
+        }
+        catch (Exception ex)
+        {
+            Log($"Impossible de planifier le redémarrage : {ex.Message}");
+            MessageBox.Show(ex.Message, "Erreur de redémarrage", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private static ProcessResult RunPowerShell(string command, TimeSpan timeout)

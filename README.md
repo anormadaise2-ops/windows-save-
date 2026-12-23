@@ -1,5 +1,13 @@
 # WindowsBaseline
 
+## Version 0.2.0
+
+- redémarrage facultatif proposé après une restauration réussie ;
+- option cochée/décochée avant l’opération ;
+- archive de sécurité `BeforeRestore` conservée sur C: ;
+- aucune suppression automatique des sauvegardes ;
+- source publiée sans SourceLink afin d’être compatible avec les dépôts Git SHA-256.
+
 Application WPF en français pour sauvegarder sous forme de fichiers certains réglages du registre liés à Windows Update, puis les réappliquer. **Elle ne crée pas de point de restauration.**
 
 Dépôt public : <https://github.com/anormadaise2-ops/windows-save->
