@@ -30,10 +30,41 @@ try {
         throw 'La verification SHA-256 a echoue. L archive n a pas ete installee.'
     }
 
+    Get-Process -Name 'WindowsBaseline' -ErrorAction SilentlyContinue |
+        Stop-Process -Force -ErrorAction SilentlyContinue
+
     $versionFolder = $release.tag_name -replace '[^A-Za-z0-9._-]', '_'
     $installDirectory = Join-Path $env:LOCALAPPDATA ("Programs\WindowsBaseline\$versionFolder")
-    New-Item -ItemType Directory -Force -Path $installDirectory | Out-Null
-    Expand-Archive -LiteralPath $archivePath -DestinationPath $installDirectory -Force
+    $stagingDirectory = Join-Path $tempDirectory 'application'
+    $backupDirectory = Join-Path $env:LOCALAPPDATA ("Programs\WindowsBaseline\$versionFolder.previous")
+
+    New-Item -ItemType Directory -Force -Path $stagingDirectory | Out-Null
+    Expand-Archive -LiteralPath $archivePath -DestinationPath $stagingDirectory -Force
+
+    if (-not (Test-Path -LiteralPath (Join-Path $stagingDirectory 'WindowsBaseline.exe'))) {
+        throw 'L archive publiee ne contient pas WindowsBaseline.exe.'
+    }
+
+    if (Test-Path -LiteralPath $installDirectory) {
+        if (Test-Path -LiteralPath $backupDirectory) {
+            Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        Move-Item -LiteralPath $installDirectory -Destination $backupDirectory -Force
+    }
+
+    try {
+        Move-Item -LiteralPath $stagingDirectory -Destination $installDirectory -Force
+    }
+    catch {
+        if (Test-Path -LiteralPath $backupDirectory) {
+            Move-Item -LiteralPath $backupDirectory -Destination $installDirectory -Force
+        }
+        throw
+    }
+
+    if (Test-Path -LiteralPath $backupDirectory) {
+        Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction SilentlyContinue
+    }
 
     Write-Host "WindowsBaseline $($release.tag_name) installe dans : $installDirectory"
     Write-Host 'Lancez WindowsBaseline.exe. Windows demandera une confirmation administrateur.'
