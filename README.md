@@ -1,5 +1,15 @@
 # WindowsBaseline
 
+## Version 0.3.0
+
+- bouton **Réparer Windows Update** ;
+- sauvegarde de sécurité automatique avant toute réparation ;
+- arrêt des services wuauserv, BITS, UsoSvc et WaaSMedicSvc ;
+- renommage des dossiers `SoftwareDistribution` et `Catroot2` avec copie de repli `.backup-date` ;
+- recréation des dossiers propres et redémarrage des services configurés ;
+- journal détaillé des éléments réussis ou en échec ;
+- redémarrage facultatif proposé après confirmation.
+
 ## Version 0.2.0
 
 - redémarrage facultatif proposé après une restauration réussie ;

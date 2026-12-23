@@ -31,7 +31,8 @@
         <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,14">
             <Button x:Name="BackupButton" Content="Créer une sauvegarde" Click="BackupButton_Click" Padding="16,10" Margin="0,0,10,0" Background="#1769AA" Foreground="White" FontWeight="SemiBold" />
             <Button x:Name="RestoreButton" Content="Restaurer la sauvegarde" Click="RestoreButton_Click" Padding="16,10" Margin="0,0,10,0" IsEnabled="False" />
-            <CheckBox x:Name="RestartCheckBox" Content="Redémarrer après restauration" VerticalAlignment="Center" IsChecked="True" />
+            <Button x:Name="RepairButton" Content="Réparer Windows Update" Click="RepairButton_Click" Padding="16,10" Margin="0,0,10,0" Background="#B85C00" Foreground="White" />
+            <CheckBox x:Name="RestartCheckBox" Content="Redémarrer après l’opération" VerticalAlignment="Center" IsChecked="True" />
         </StackPanel>
 
         <GroupBox Grid.Row="4" Header="Journal" Padding="10" BorderBrush="#D1D8E0">

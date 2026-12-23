@@ -141,6 +141,146 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void RepairButton_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show(
+            "Cette réparation va :\n" +
+            "• créer une sauvegarde de sécurité ;\n" +
+            "• arrêter wuauserv, BITS, UsoSvc et WaaSMedicSvc ;\n" +
+            "• renommer SoftwareDistribution et Catroot2 avec une copie de repli ;\n" +
+            "• recréer ces dossiers propres ;\n" +
+            "• remettre les services en démarrage automatique, puis les démarrer.\n\n" +
+            "Les fichiers personnels et les mises à jour déjà installées ne seront pas supprimés. Continuer ?",
+            "Réparer Windows Update",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        SetOperationButtonsEnabled(false);
+        StatusText.Text = "Création de la sauvegarde puis réparation de Windows Update…";
+
+        try
+        {
+            var result = await Task.Run(RepairWindowsUpdate);
+            foreach (var line in result.LogLines)
+                Log(line);
+
+            StatusText.Text = result.FailedOperations.Count == 0
+                ? "Réparation terminée. Vérifiez Windows Update après quelques minutes."
+                : $"Réparation partielle : {result.FailedOperations.Count} élément(s) à vérifier.";
+
+            MessageBox.Show(
+                $"Sauvegarde de sécurité :\n{result.SafetySnapshotDirectory}\n\n" +
+                (result.FailedOperations.Count == 0
+                    ? "Les composants Windows Update ont été remis en état."
+                    : "Certaines opérations ont échoué ; consultez le journal ci-dessus."),
+                "Réparation Windows Update",
+                MessageBoxButton.OK,
+                result.FailedOperations.Count == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+
+            if (result.FailedOperations.Count == 0 && RestartCheckBox.IsChecked == true)
+            {
+                var restartAnswer = MessageBox.Show(
+                    "Voulez-vous redémarrer Windows maintenant après la réparation ?\n\nEnregistrez votre travail avant de continuer.",
+                    "Redémarrer Windows",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (restartAnswer == MessageBoxResult.Yes)
+                    StartWindowsRestart();
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "La réparation a échoué. Consultez le journal.";
+            Log($"ERREUR : {ex.Message}");
+            MessageBox.Show(ex.Message, "Échec de la réparation", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            SetOperationButtonsEnabled(true);
+            RefreshRestoreAvailability();
+        }
+    }
+
+    private static RepairResult RepairWindowsUpdate()
+    {
+        var safetySnapshot = CreateSnapshot("BeforeRepair");
+        var logLines = new List<string>
+        {
+            $"Sauvegarde de sécurité : {safetySnapshot.BackupDirectory}"
+        };
+        var failures = new List<string>();
+
+        foreach (var serviceName in new[] { "UsoSvc", "WaaSMedicSvc", "wuauserv", "BITS" })
+        {
+            var stopResult = RunPowerShell($"Stop-Service -Name '{serviceName}' -Force -ErrorAction SilentlyContinue", TimeSpan.FromSeconds(30));
+            logLines.Add(stopResult.ExitCode == 0
+                ? $"Service arrêté : {serviceName}"
+                : $"Service déjà arrêté ou arrêt impossible : {serviceName} — {FirstUsefulLine(stopResult.StandardError, stopResult.StandardOutput)}");
+        }
+
+        foreach (var folder in new[]
+                 {
+                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SoftwareDistribution"),
+                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "Catroot2")
+                 })
+        {
+            if (!Directory.Exists(folder))
+            {
+                Directory.CreateDirectory(folder);
+                logLines.Add($"Dossier recréé : {folder}");
+                continue;
+            }
+
+            try
+            {
+                var backupFolder = $"{folder}.backup-{DateTime.Now:yyyyMMdd-HHmmss}";
+                if (Directory.Exists(backupFolder))
+                    backupFolder = $"{folder}.backup-{DateTime.Now:yyyyMMdd-HHmmss-fff}";
+
+                Directory.Move(folder, backupFolder);
+                Directory.CreateDirectory(folder);
+                logLines.Add($"Dossier renommé puis recréé : {folder} -> {backupFolder}");
+            }
+            catch (Exception ex)
+            {
+                var message = $"Impossible de renommer {folder} : {ex.Message}";
+                failures.Add(message);
+                logLines.Add($"ÉCHEC : {message}");
+            }
+        }
+
+        foreach (var serviceName in new[] { "UsoSvc", "WaaSMedicSvc", "wuauserv", "BITS" })
+        {
+            var startMode = serviceName is "UsoSvc" or "WaaSMedicSvc" ? "Automatic" : "Manual";
+            var configureScript =
+                $"Set-Service -Name '{serviceName}' -StartupType {startMode} -ErrorAction Stop; " +
+                $"Start-Service -Name '{serviceName}' -ErrorAction Stop";
+            var configureResult = RunPowerShell(configureScript, TimeSpan.FromSeconds(45));
+
+            if (configureResult.ExitCode == 0)
+                logLines.Add($"Service recréé/configuré et démarré : {serviceName} (début {startMode})");
+            else
+            {
+                var message = $"Impossible de configurer/démarrer {serviceName} — {FirstUsefulLine(configureResult.StandardError, configureResult.StandardOutput)}";
+                failures.Add(message);
+                logLines.Add($"ÉCHEC : {message}");
+            }
+        }
+
+        return new RepairResult(safetySnapshot.BackupDirectory, failures, logLines);
+    }
+
+    private void SetOperationButtonsEnabled(bool enabled)
+    {
+        BackupButton.IsEnabled = enabled;
+        RestoreButton.IsEnabled = enabled && FindLatestBaseline() is not null;
+        RepairButton.IsEnabled = enabled;
+    }
+
     private static SnapshotResult CreateSnapshot(string snapshotType)
     {
         Directory.CreateDirectory(BackupRoot);
@@ -535,4 +675,5 @@ public partial class MainWindow : Window
     private sealed record SnapshotResult(string BackupDirectory, BaselineManifest Manifest, IReadOnlyList<string> LogLines);
     private sealed record BaselineCandidate(string Directory, BaselineManifest Manifest);
     private sealed record RestoreResult(string SafetySnapshotDirectory, IReadOnlyList<string> FailedOperations, IReadOnlyList<string> LogLines);
+    private sealed record RepairResult(string SafetySnapshotDirectory, IReadOnlyList<string> FailedOperations, IReadOnlyList<string> LogLines);
 }
