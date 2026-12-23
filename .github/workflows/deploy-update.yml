@@ -1,0 +1,77 @@
+name: Deploy WindowsBaseline update channel
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to deploy
+        required: true
+        type: string
+      channel:
+        description: Update channel
+        required: true
+        default: stable
+        type: choice
+        options:
+          - stable
+          - beta
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_TAG: ${{ inputs.tag }}
+          DEPLOY_CHANNEL: ${{ inputs.channel }}
+        shell: bash
+        run: |
+          set -e
+          TAG="$DEPLOY_TAG"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets,url,tagName,publishedAt > /tmp/release.json
+          VERSION="${TAG#v}"
+          ARCHIVE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/WindowsBaseline-win-x64.zip"
+          CHECKSUM_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/SHA256SUMS.txt"
+          INSTALLER_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/install.ps1"
+          RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          python3 - "$TAG" "$VERSION" "$DEPLOY_CHANNEL" "$RELEASE_URL" "$ARCHIVE_URL" "$CHECKSUM_URL" "$INSTALLER_URL" <<'PY'
+          import json
+          import sys
+          from datetime import datetime, timezone
+          tag, version, channel, release_url, archive_url, checksum_url, installer_url = sys.argv[1:]
+          data = {
+            "version": version,
+            "tag": tag,
+            "channel": channel,
+            "minimumVersion": "0.1.0",
+            "releaseUrl": release_url,
+            "archiveUrl": archive_url,
+            "sha256Url": checksum_url,
+            "installerUrl": installer_url,
+            "updatedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "forceUpdate": False,
+            "message": f"WindowsBaseline {tag} est disponible."
+          }
+          with open("docs/update.json", "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+          PY
+
+      - name: Commit deployment
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/update.json
+          if git diff --cached --quiet; then
+            echo "No update.json change"
+            exit 0
+          fi
+          git commit -m "Deploy ${{ inputs.channel }} ${{ inputs.tag }}"
+          git push
